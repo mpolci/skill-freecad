@@ -11,6 +11,27 @@
   Relative=False)`; refuse to write unless `mesh.isSolid()` and not `mesh.hasNonManifolds()`.
 - Print the facet count and bounding box of each file in the report.
 
+## Layer grid (only for parts declared as FDM printed)
+
+This criterion applies **only when the project explicitly says the part is printed in FDM**, and
+gives or lets you agree the layer height and the face on the bed. It is not a general modelling
+rule: do not apply it to parts for other processes, or reshape a model around it when the
+process, the layer height or the print orientation are not stated. Ask instead.
+
+- The slicer builds the part in whole layers from the bed face. A horizontal face whose height
+  above the bed is not a multiple of the layer height is moved by up to half a layer.
+- It matters where the dimension is small or functional: thin membranes and hinges (0.5 mm at
+  0.2 mm layers prints as 0.4 or 0.6, and stiffness goes with the cube of the thickness),
+  engraving and inlay depths, the free gap set by a printed step, a plunger or boss length.
+  Large or cosmetic heights do not need it.
+- Measure heights from the bed face, not from the model origin; parts printed in different
+  orientations have different references.
+- Check: `fclib.off_layer_levels(shape, bed_z, layer_height)` lists the horizontal faces that
+  miss the grid, for a shape whose print axis is Z. Report what remains off the grid and why it
+  is acceptable.
+- Keep the layer height and bed face in the parameter descriptions or in the project notes, so
+  the reason for the "odd" values stays visible.
+
 ## Slicer project: let the user build it
 
 Import both STL files of a multi-material object together and accept "load as a single object

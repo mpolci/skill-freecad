@@ -42,7 +42,7 @@ The scripts in this skill's `scripts/` folder are meant to be used from here:
 |---|---|
 | `fcedit.py` | `python3 <skill>/scripts/fcedit.py [--dry-run] model.FCStd edit.py` runs `edit.py` in `freecadcmd` with `App`, `doc`, `Params` (the VarSet, if any) and `fclib` defined, refuses to save on new recompute errors, restores the GUI styles, gives new PartDesign features the style of their base feature, keeps a backup in `backup/` next to the document |
 | `fcrun.py` | Runs inside `freecadcmd` for `fcedit.py` |
-| `fclib.py` | Helpers: VarSet properties, sketches on origin planes with an expression offset, constrained circles / rectangles / rounded rectangles / slots with expression dimensions, pad, pocket (taper, symmetric, through all), linear pattern, safe feature removal, rebinding a named constraint |
+| `fclib.py` | Helpers: VarSet properties, sketches on origin planes with an expression offset, constrained circles / rectangles / rounded rectangles / slots with expression dimensions, centred sketch text, pad, pocket (taper, symmetric, through all), linear pattern in one or two directions, safe feature removal, rebinding a named constraint; for checks: shapes in global coordinates, section drawings as SVG, layer-grid check for FDM parts |
 
 Copy them into the project only when they need project-specific changes. Write one-off scripts
 in the scratchpad. When a script is meant to stay with the project (a custom `verify.py`, an
@@ -65,16 +65,23 @@ use them where they help:
 - A coordinate frame that makes parameters readable.
 - Reference geometry (a PCB, purchased parts) in its own document, linked with `App::Link`.
 - A first build run in GUI mode, so default colours are stored with the file.
+- Labels as text inside a sketch (FreeCAD 26.3 and later) rather than Draft ShapeString objects,
+  so the model stays in Part Design.
+- Several parts that differ in a detail (keys with different labels): one common body modelled
+  on the origin, and one Body per part with `BaseFeature` set to it, a `Placement` bound to
+  expressions and its own features.
 
 Read `references/pitfalls.md` before writing a non-trivial edit: plane normals, taper sign,
-pattern tips, through-all pockets and recompute order all caused real failures.
+pattern tips and spacings, through-all pockets, sketch text and recompute order all caused real
+failures.
 
 ## References
 
 - `references/pitfalls.md` — FreeCAD behaviours that broke edits, with fixes.
 - `references/verification.md` — checks and measuring tricks (interference, assembly path,
-  feature integrity, clearances, rendered views).
+  feature integrity, clearances, rendered views, section drawings).
 - `references/kicad.md` — PCB reference from a KiCad STEP, placeholders, reading the board.
-- `references/printing.md` — STL export for printing, Bambu Studio notes.
+- `references/printing.md` — STL export for printing, the layer-grid criterion for parts
+  declared as FDM printed, Bambu Studio notes.
 - `references/enclosure-design.md` — examples of choices from a printed PCB enclosure, starting
   points rather than rules.

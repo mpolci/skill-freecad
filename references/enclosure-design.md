@@ -39,6 +39,10 @@ discuss with the user, not rules; the numbers are orders of magnitude.
   and top walls**; solid pipes print cloudy. Bring them down to ~0.1 mm above the board so they
   enclose the LED, inside opaque shrouds from the lid against crosstalk. Check pad extents
   against the cup's inner radius.
+- Labels in a second colour: a sketch text in the part's body with a pocket two layers deep, and
+  a separate body for the inlay made from a SubShapeBinder of the same sketch, padded to the same
+  depth. The text is written once and the two bodies export as the two parts of one
+  multi-material object (see pitfalls, "Sketch text").
 
 ## Ventilation
 

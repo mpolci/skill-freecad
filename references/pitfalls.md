@@ -50,9 +50,13 @@ for t in ("PartDesign::Pad", "PartDesign::Pocket", "PartDesign::LinearPattern"):
 - A Pad extrudes along the sketch normal, a Pocket against it; `Reversed` flips both.
 - `Midplane` is deprecated: use `SideType = "Symmetric"`.
 - **Pocket `TaperAngle` negative narrows with depth** (chamfers, countersinks, drafted recesses).
-  Always measure the result.
+  Always measure the result. A Pad follows the same sign: negative narrows along the extrusion.
 - `body.newObject("PartDesign::LinearPattern")` **does not move the Tip**: set `body.Tip` yourself,
   or the pattern is silently left out of the body's shape. Pass all `Originals` at creation.
+- A pattern in two directions (`Direction2`, `Mode2`, `Offset2`, `Occurrences2`) also needs
+  **`Spacings2 = [-1.0] * (Occurrences2 - 1)`**: −1 means "use `Offset2`", while the default 0.0
+  stacks the copies of the second direction on the first row. No error is raised: count the
+  solids or measure the second row. `fclib.linear_pattern` sets it.
 - A pattern based on a feature created in the same edit can fail the first recompute with
   "Cannot transform invalid support shape"; a second recompute fixes it (`fcrun.py` retries).
 - **`ThroughAll` pockets cut every feature in their path**, including internal bosses and
@@ -60,6 +64,11 @@ for t in ("PartDesign::Pad", "PartDesign::Pocket", "PartDesign::LinearPattern"):
   `Length = wall + margin`, symmetric about the wall mid-plane, and check feature integrity.
 - `body.removeObject(f)` relinks the next feature's `BaseFeature`; then `doc.removeObject`.
   Removing and recreating keeps the name free for reuse within the same edit.
+- **Parametric copies of a body with variations**: a new Body with `BaseFeature = other_body`
+  starts from that body's shape and follows it. The shape is taken in the source body's local
+  coordinates and then moved by the new body's `Placement`, which accepts expressions
+  (`body.setExpression(".Placement.Base.x", "...")`). Model the common part once on the origin,
+  hide it, and give each copy its own features (a label pocket, a different hole).
 
 ## Sketches and expressions
 
@@ -71,6 +80,33 @@ for t in ("PartDesign::Pad", "PartDesign::Pocket", "PartDesign::LinearPattern"):
   equations each), 2 Horizontal, 2 Vertical, 3 Equal, 1 Radius, 4 distances = 36 DOF.
 - Attachment offset by expression: `sk.setExpression(".AttachmentOffset.Base.z", expr)`.
 - `obj.evalExpression("Params.X + 2 mm")` returns a Quantity: handy for initial geometry.
+
+## Sketch text (26.3+)
+
+Text inside a sketch keeps labels in Part Design, without Draft ShapeString objects.
+`fclib.SketchBuilder.text` wraps the sequence below.
+
+- Create it in two steps: a construction line as handle, then
+  `i = sk.addConstraint(Sketcher.Constraint("Text", [line, 0], text, font_path, True))` and
+  `sk.setTextAndFont(i, text, font_path, True, False)`. Without the second call the constraint
+  exists but no geometry is generated. The form `Constraint("Text", line, ...)` is rejected.
+- `font_path` is the full path of the font file. Check `hasattr(sk, "setTextAndFont")` and fall
+  back to a Draft ShapeString on older versions.
+- With `isHeight=True` the handle is the **left edge** of the text, from the baseline to the cap
+  height: its length is the text height and the text runs to its right. Constrain the handle
+  (Vertical, length, start point) and the text follows. With `isHeight=False` the handle is the
+  baseline and its length is the text width.
+- There is no justification. To centre a label, measure the text width per unit of height once
+  and bind the handle start to `centre - ratio * size / 2`. The ratio belongs to that string and
+  font: changing the text needs a new ratio.
+- Calling `setTextAndFont` again moves the Text constraint to the end of the list: add the other
+  constraints afterwards and find them by name, never by index.
+- Pocket and Pad accept the sketch directly and keep letter counters open. A Pad gives one solid
+  per glyph (multi-solid body).
+- A SubShapeBinder of a text sketch in another body: reference it through its body,
+  `Support = [(body, ("Sketch.",))]`, or the body placement is ignored; set `MakeFace = False`,
+  or the counters come back as faces and a Pad fills them. Check that the padded volume equals
+  the pocketed one.
 
 ## VarSet
 

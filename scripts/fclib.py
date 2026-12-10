@@ -158,6 +158,37 @@ class SketchBuilder:
                   f"({y_top}) - ({y_bottom})", f"{name}_len" if name else None)
         return [gr, ga0, gl, ga1]
 
+    def text(self, string, font, size, cx, cy, name="label"):
+        """Text centred on (cx, cy) with cap height `size` (FreeCAD 26.3 and later).
+
+        `font` is the full path of the font file. The handle is a construction line on the
+        left edge of the text, from the baseline to the cap height. Sketch text has no
+        justification: the handle sits half the text width to the left of cx, using the
+        width / height ratio measured for this string, which is returned. Changing the
+        string later needs a new ratio in the '<name>_left' constraint.
+        """
+        if not hasattr(self.sk, "setTextAndFont"):
+            raise RuntimeError("sketch text needs FreeCAD 26.3 or later")
+        h, x, y = self.v(size), self.v(cx), self.v(cy)
+        first = self.sk.GeometryCount
+        g = self.sk.addGeometry(Part.LineSegment(V(x, y - h / 2, 0), V(x, y + h / 2, 0)), True)
+        i = self.sk.addConstraint(Sketcher.Constraint("Text", [g, 0], string, font, True))
+        self.sk.setTextAndFont(i, string, font, True, False)  # this call creates the glyphs
+        self.sk.recompute()
+        glyphs = [geo.toShape().BoundBox for n, geo in enumerate(self.sk.Geometry)
+                  if n > first and not self.sk.getConstruction(n)]
+        if not glyphs:
+            raise RuntimeError(f"no geometry generated for the text {string!r}")
+        ratio = round((max(b.XMax for b in glyphs) - min(b.XMin for b in glyphs)) / h, 4)
+        # Named constraints go after setTextAndFont, which reorders the constraint list.
+        self._con(Sketcher.Constraint("Vertical", g), None, f"{name}_vertical")
+        self._con(Sketcher.Constraint("DistanceY", g, 1, g, 2, h), size, f"{name}_height")
+        self._con(Sketcher.Constraint("DistanceX", ROOT, 1, g, 1, x - ratio * h / 2),
+                  f"({cx}) - {ratio} * ({size}) / 2", f"{name}_left")
+        self._con(Sketcher.Constraint("DistanceY", ROOT, 1, g, 1, y - h / 2),
+                  f"({cy}) - ({size}) / 2", f"{name}_baseline")
+        return ratio
+
 
 # --------------------------------------------------------------------------- features
 
@@ -193,7 +224,14 @@ def pocket(body, name, sketch, length_expr=None, reversed_=False, midplane=False
     return f
 
 
-def linear_pattern(body, name, original, direction, offset_expr, count_expr, label=None):
+def origin_axis(body, role):
+    """Origin axis of a body ('X_Axis', 'Y_Axis' or 'Z_Axis') as a pattern direction."""
+    return ([f for f in body.Origin.OriginFeatures if f.Role == role][0], [""])
+
+
+def linear_pattern(body, name, original, direction, offset_expr, count_expr, label=None,
+                   direction2=None, offset2_expr=None, count2=1):
+    """Linear pattern; pass direction2, offset2_expr and count2 (an int) for a grid."""
     f = body.newObject("PartDesign::LinearPattern", name)
     f.Label = label or name
     f.Originals = list(original) if isinstance(original, (list, tuple)) else [original]
@@ -201,6 +239,14 @@ def linear_pattern(body, name, original, direction, offset_expr, count_expr, lab
     f.Mode = "Spacing"
     f.setExpression("Offset", offset_expr)
     f.setExpression("Occurrences", count_expr)
+    if direction2 is not None:
+        f.Direction2 = direction2
+        f.Mode2 = "Spacing"
+        f.setExpression("Offset2", offset2_expr)
+        f.Occurrences2 = count2
+        # -1 = use Offset2. The default 0.0 stacks the second-direction copies on the first
+        # row without raising any error.
+        f.Spacings2 = [-1.0] * (count2 - 1)
     f.Refine = True
     body.Tip = f  # newObject does not move the tip to transformed features
     return f
@@ -230,3 +276,86 @@ def set_constraint_expr(sketch, constraint_name, expr):
     """Rebind a named sketch constraint to a new expression."""
     names = [c.Name for c in sketch.Constraints]
     sketch.setExpression(f"Constraints[{names.index(constraint_name)}]", expr)
+
+
+# --------------------------------------------------------------------------- checking
+
+def global_shape(obj):
+    """Copy of an object's shape in global coordinates (bodies inside an App::Part, links)."""
+    s = obj.Shape.copy()
+    s.Placement = obj.getGlobalPlacement()
+    return s
+
+
+SECTION_COLOURS = ("#d04010", "#5040c0", "#208040", "#707070", "#b08000", "#a02080", "#2080b0")
+
+
+def section_svg(shapes, axis, offset, path, scale=30, window=None):
+    """Draw the section of several shapes by the plane `axis` = `offset` as an SVG file.
+
+    shapes: {label: shape}, all in the same coordinates (see global_shape). axis: 'X', 'Y'
+    or 'Z'. The drawing shows the other two axes (X: Y right, Z up; Y: X right, Z up;
+    Z: X right, Y up) on a 1 mm grid labelled every 5 mm, one colour per shape, with a
+    legend. window: (hmin, hmax, vmin, vmax) in mm; default: the extent of the sections.
+    Works headless. Returns {label: number of outlines drawn}.
+    """
+    import math
+    normal, i, j = {"X": (V(1, 0, 0), 1, 2), "Y": (V(0, 1, 0), 0, 2),
+                    "Z": (V(0, 0, 1), 0, 1)}[axis.upper()]
+    outlines = {}
+    for label, shape in shapes.items():
+        outlines[label] = [[(p[i], p[j]) for p in w.discretize(Deflection=0.02)]
+                           for w in shape.slice(normal, offset)]
+    pts = [p for ws in outlines.values() for w in ws for p in w]
+    if window is None:
+        if not pts:
+            raise ValueError("the plane cuts none of the shapes")
+        window = (min(p[0] for p in pts) - 1, max(p[0] for p in pts) + 1,
+                  min(p[1] for p in pts) - 1, max(p[1] for p in pts) + 1)
+    h0, h1, v0, v1 = window
+    top = 18 * (len(shapes) + 1)  # room for the legend
+    width, height = (h1 - h0) * scale, (v1 - v0) * scale + top
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width:.0f}" height="{height:.0f}" '
+           f'style="background:#fff" font-family="sans-serif" font-size="11">']
+    for k in range(math.ceil(h0), math.floor(h1) + 1):
+        x = (k - h0) * scale
+        out.append(f'<line x1="{x:.1f}" y1="{top}" x2="{x:.1f}" y2="{height:.0f}" stroke="#999" '
+                   f'stroke-width="{0.8 if k % 5 == 0 else 0.25}"/>')
+        if k % 5 == 0:
+            out.append(f'<text x="{x + 2:.1f}" y="{top + 11}" fill="#555">{k}</text>')
+    for k in range(math.ceil(v0), math.floor(v1) + 1):
+        y = height - (k - v0) * scale
+        out.append(f'<line x1="0" y1="{y:.1f}" x2="{width:.0f}" y2="{y:.1f}" stroke="#999" '
+                   f'stroke-width="{0.8 if k % 5 == 0 else 0.25}"/>')
+        if k % 5 == 0:
+            out.append(f'<text x="2" y="{y - 2:.1f}" fill="#555">{k}</text>')
+    for n, (label, wires) in enumerate(outlines.items()):
+        c = SECTION_COLOURS[n % len(SECTION_COLOURS)]
+        for w in wires:
+            poly = " ".join(f"{(a - h0) * scale:.1f},{height - (b - v0) * scale:.1f}"
+                            for a, b in w)
+            out.append(f'<polygon points="{poly}" fill="{c}" fill-opacity="0.3" stroke="{c}" '
+                       f'stroke-width="1.2"/>')
+        out.append(f'<rect x="4" y="{4 + 18 * n}" width="12" height="12" fill="{c}" '
+                   f'fill-opacity="0.5" stroke="{c}"/>')
+        out.append(f'<text x="22" y="{14 + 18 * n}" fill="#222">{label}</text>')
+    out.append(f'<text x="22" y="{14 + 18 * len(shapes)}" fill="#555">section {axis.upper()} = '
+               f'{offset:g} mm, grid 1 mm</text>')
+    out.append("</svg>")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(out))
+    return {label: len(wires) for label, wires in outlines.items()}
+
+
+def off_layer_levels(shape, bed_z, layer_height, tolerance=1e-3):
+    """Horizontal faces of an FDM part that do not fall on a layer boundary.
+
+    Only for a part the project declares as FDM printed, with a stated layer height and bed
+    face. The shape must have its print axis along Z, with the bed face at Z = bed_z
+    (printing toward +Z or -Z). Returns the heights above the bed face, in mm, that are not
+    multiples of layer_height: the slicer rounds those by up to half a layer.
+    """
+    levels = sorted({round(abs(f.BoundBox.ZMin - bed_z), 4) for f in shape.Faces
+                     if f.BoundBox.ZLength < 1e-6})
+    return [h for h in levels
+            if abs(h / layer_height - round(h / layer_height)) * layer_height > tolerance]
