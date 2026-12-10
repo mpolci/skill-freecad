@@ -42,7 +42,7 @@ The scripts in this skill's `scripts/` folder are meant to be used from here:
 |---|---|
 | `fcedit.py` | `python3 <skill>/scripts/fcedit.py [--dry-run] model.FCStd edit.py` runs `edit.py` in `freecadcmd` with `App`, `doc`, `Params` (the VarSet, if any) and `fclib` defined, refuses to save on new recompute errors, restores the GUI styles, gives new PartDesign features the style of their base feature, keeps a backup in `backup/` next to the document |
 | `fcrun.py` | Runs inside `freecadcmd` for `fcedit.py` |
-| `fclib.py` | Helpers: VarSet properties, sketches on origin planes with an expression offset, constrained circles / rectangles / rounded rectangles / slots with expression dimensions, centred sketch text, pad, pocket (taper, symmetric, through all), linear pattern in one or two directions, safe feature removal, rebinding a named constraint; for checks: shapes in global coordinates, section drawings as SVG, layer-grid check for FDM parts |
+| `fclib.py` | Helpers: VarSet properties, sketches on origin planes with an expression offset, constrained circles / rectangles / rounded rectangles / slots with expression dimensions, centred sketch text, pad, pocket (taper, symmetric, through all), linear pattern in one or two directions, safe feature removal, rebinding a named constraint, refreshing a document that reads parameters from another one; for checks: shapes in global coordinates, section drawings as SVG, layer-grid check for FDM parts |
 
 Copy them into the project only when they need project-specific changes. Write one-off scripts
 in the scratchpad. When a script is meant to stay with the project (a custom `verify.py`, an
@@ -64,6 +64,9 @@ use them where they help:
   or material.
 - A coordinate frame that makes parameters readable.
 - Reference geometry (a PCB, purchased parts) in its own document, linked with `App::Link`.
+- A project split over several documents: one document owns the shared parameters and the
+  others read them, never both ways; agree the layout with the user
+  (`references/multi-document.md`).
 - A first build run in GUI mode, so default colours are stored with the file.
 - Labels as text inside a sketch (FreeCAD 26.3 and later) rather than Draft ShapeString objects,
   so the model stays in Part Design.
@@ -80,6 +83,8 @@ failures.
 - `references/pitfalls.md` — FreeCAD behaviours that broke edits, with fixes.
 - `references/verification.md` — checks and measuring tricks (interference, assembly path,
   feature integrity, clearances, rendered views, section drawings).
+- `references/multi-document.md` — parameters shared between documents: who owns them,
+  cross-document expressions, what goes stale or missing without a warning.
 - `references/kicad.md` — PCB reference from a KiCad STEP, placeholders, reading the board.
 - `references/printing.md` — STL export for printing, the layer-grid criterion for parts
   declared as FDM printed, Bambu Studio notes.

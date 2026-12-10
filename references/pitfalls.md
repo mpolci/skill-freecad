@@ -124,6 +124,8 @@ Text inside a sketch keeps labels in Part Design, without Draft ShapeString obje
 - `App::Link` to another document requires the owner document to be saved first ("Owner
   document not saved"): `saveAs`, then add the link, then save.
 - The link path is stored relative: run edits on a copy in the same folder, not in /tmp.
+- Expressions that read another document (`<<Label>>#Params.X`) load it partially, do not notice
+  when it changes and stay silent when it is missing: see `multi-document.md`.
 
 ## Measuring
 

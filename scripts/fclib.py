@@ -278,6 +278,42 @@ def set_constraint_expr(sketch, constraint_name, expr):
     sketch.setExpression(f"Constraints[{names.index(constraint_name)}]", expr)
 
 
+# --------------------------------------------------------------------------- documents
+
+def external_readers(doc):
+    """Objects of doc whose expressions read another document ('Doc#Object.Property').
+
+    Returns {object name: sorted names of the other documents it is bound to}. An empty list
+    means the expression is there but the document it reads is not loaded (file moved,
+    renamed, or this document copied alone): FreeCAD then keeps the stored values and
+    reports no error on the object.
+    """
+    readers = {}
+    for o in doc.Objects:
+        if any("#" in expr for _, expr in o.ExpressionEngine):
+            readers[o.Name] = sorted({x.Document.Name for x in o.OutList
+                                      if x.Document.Name != doc.Name})
+    return readers
+
+
+def refresh_external(doc):
+    """Bring a document up to date with the documents its expressions read.
+
+    A document saved before its master changed opens with the old values, looks up to date
+    and ignores recompute(), forced or not: its reading objects have to be touched. Raises
+    if a document it reads is not loaded. Returns the names of the objects touched.
+    """
+    readers = external_readers(doc)
+    orphans = [name for name, docs in readers.items() if not docs]
+    if orphans:
+        raise RuntimeError(f"{doc.Name}: the document read by {', '.join(orphans)} is not loaded")
+    for name in readers:
+        doc.getObject(name).touch()
+    doc.recompute()
+    doc.recompute()
+    return sorted(readers)
+
+
 # --------------------------------------------------------------------------- checking
 
 def global_shape(obj):
