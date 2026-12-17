@@ -19,7 +19,7 @@ in place. Everything else here is advice that worked, to be adapted to the proje
 - **Ask the user to save and close the document in FreeCAD before an edit.** FreeCAD keeps no
   lock: a later save from their open copy would overwrite yours.
 - **Read the current state first.** Parameters may have changed since your last edit; reason and
-  document from what the file contains now.
+  report from what the file contains now.
 - **Try non-trivial edits on a copy and measure before touching the real file.** Put the copy
   next to the original so relative links keep resolving.
 - **Check the result and say what was not checked.** Scale the check to the change: a valid solid
@@ -85,6 +85,31 @@ use them where they help:
 Read `references/pitfalls.md` before writing a non-trivial edit: plane normals, taper sign,
 pattern tips and spacings, through-all pockets, sketch text and recompute order all caused real
 failures.
+
+## Documenting a model
+
+The model is the documentation of its dimensions. Put what explains one parameter (meaning,
+origin of the value, limits) in its VarSet description, and update it when the value changes.
+
+A README next to the model is for someone who has to print, assemble or change the part, and says
+what they cannot see by opening it:
+
+- what the parts are, with a picture, which bodies to print and what to buy;
+- print settings and orientation, where they matter;
+- assembly order and the steps that can go wrong;
+- constraints from outside the model: antenna keepout, fragile parts, match with the PCB;
+- why it is built this way: one line per design choice or lesson from a print;
+- what is still to be verified.
+
+Leave out coordinates, formulas, sketch and feature names, and any dimension that can be read in
+the model: they repeat it in prose, go stale at the first edit and bury the rest. A number belongs
+there when the reader needs it without the model (a screw to buy, the angle for inserting a glass)
+or when it is the limit to respect.
+
+After an edit, update the README only if one of those points changed. Rewrite the passage instead
+of adding to it: drop superseded values and closed items, and keep from an earlier version only the
+lesson. Do not log the edit there; the numbers of a check go in the report to the user. If it grows
+past two or three pages, it is probably describing the model again.
 
 ## References
 

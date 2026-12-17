@@ -3,6 +3,8 @@
 ## STL export
 
 - One STL per printed body, exported by a script that only reads the document.
+- STL files are derived from the model and go stale: do not add them to git or list them in the
+  README unless the user asks.
 - Orient for printing in the export (for example a lid flipped so its top face is on the bed),
   centre on X/Y = 0, Z = 0 on the bed.
 - Bodies of one multi-material object (lid + light pipes) get **the same transform**, computed
