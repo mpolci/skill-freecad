@@ -78,6 +78,27 @@ for t in ("PartDesign::Pad", "PartDesign::Pocket", "PartDesign::LinearPattern"):
   coordinates are fine.
 - Rounded rectangle fully constrained: 4 lines + 4 arcs, endpoint-to-endpoint `Tangent` (3
   equations each), 2 Horizontal, 2 Vertical, 3 Equal, 1 Radius, 4 distances = 36 DOF.
+- Rectilinear polygon by lengths: n lines, n `Coincident`, alternating `Horizontal` /
+  `Vertical` leave n DOF (one coordinate per edge). Fill them with segment lengths
+  (`Sketcher.Constraint("Distance", line, value)`), two anchor coordinates
+  (`DistanceX(-1, 1, line, pos, x)`, `DistanceY(line, pos, -1, 1, y)` for a point at -y) and
+  a position only where a length would need the same arithmetic. After the anchor, a closed
+  outline takes the lengths of all its edges but one per direction: the last horizontal and
+  the last vertical edge follow, and dimensioning them too is redundant.
+- `fclib.SketchBuilder.rect` / `rounded_rect` follow this: corner position plus width and height
+  (`name_w`, `name_h`), given with `w=` / `h=` or derived from the opposite corner. Sketches
+  made by the earlier helpers used two corner positions (`name_p1_x`, `name_x1`...): read the
+  constraint names of an existing sketch before rebinding them.
+- Mirrored copy: a construction line (`addGeometry(line, True)`), `Vertical`, start point
+  `PointOnObject` on the X axis (`-1`), `DistanceX` to the mirror plane and a fixed length (3
+  DOF); then one `Sketcher.Constraint("Symmetric", g_left, pos, g_right, pos, axis)` (2
+  equations) for every other vertex of the rectilinear copy: with its H/V constraints that fixes
+  it. The copy follows every parameter of the original.
+- Re-constraining an existing sketch: keep the geometry and its indices (delete constraints
+  and their expressions, add the new ones, append construction lines at the end). The profile
+  is then identical, and sketches attached to faces of later features keep their face names.
+  Check: vertices before and after, symmetric difference of the body volume, and the same
+  vertices as the old sketch after changing each parameter it uses.
 - Attachment offset by expression: `sk.setExpression(".AttachmentOffset.Base.z", expr)`.
 - `obj.evalExpression("Params.X + 2 mm")` returns a Quantity: handy for initial geometry.
 

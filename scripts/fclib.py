@@ -88,9 +88,25 @@ class SketchBuilder:
                   f"{name}_d" if name else None)
         return g
 
-    def rect(self, x0, y0, x1, y1, name=None):
-        a, b, c, d = self.v(x0), self.v(y0), self.v(x1), self.v(y1)
-        pts = [V(a, b, 0), V(c, b, 0), V(c, d, 0), V(a, d, 0)]
+    def _size(self, x0, y0, x1, y1, w, h):
+        """Width and height expressions: given directly (w, h) or from the opposite corner."""
+        if (w is None) != (h is None) or (w is None) == (x1 is None or y1 is None):
+            raise ValueError("give either the opposite corner (x1, y1) or the size (w, h)")
+        if w is None:
+            w, h = f"({x1}) - ({x0})", f"({y1}) - ({y0})"
+        return w, h
+
+    def rect(self, x0, y0, x1=None, y1=None, name=None, *, w=None, h=None):
+        """Rectangle placed by its corner (x0, y0), sized by w and h (signed, sketch axes).
+
+        Constraints as a designer dimensions it: H/V edges, the corner position
+        (name_p0_x / name_p0_y) and the two edge lengths (name_w / name_h). Pass the size
+        directly with w= / h= when it is a parameter; x1 / y1 (opposite corner) are kept for
+        callers that think in corners and become the expressions x1 - x0, y1 - y0.
+        """
+        w, h = self._size(x0, y0, x1, y1, w, h)
+        a, b, ww, hh = self.v(x0), self.v(y0), self.v(w), self.v(h)
+        pts = [V(a, b, 0), V(a + ww, b, 0), V(a + ww, b + hh, 0), V(a, b + hh, 0)]
         g = [self.sk.addGeometry(Part.LineSegment(pts[i], pts[(i + 1) % 4]), False)
              for i in range(4)]
         for i in range(4):
@@ -100,11 +116,23 @@ class SketchBuilder:
         self._con(Sketcher.Constraint("Vertical", g[1]))
         self._con(Sketcher.Constraint("Vertical", g[3]))
         self._place_point(g[0], 1, x0, y0, f"{name}_p0" if name else None)
-        self._place_point(g[2], 1, x1, y1, f"{name}_p1" if name else None)
+        self._con(Sketcher.Constraint("DistanceX", g[0], 1, g[0], 2, ww), w,
+                  f"{name}_w" if name else None)
+        self._con(Sketcher.Constraint("DistanceY", g[1], 1, g[1], 2, hh), h,
+                  f"{name}_h" if name else None)
         return g
 
-    def rounded_rect(self, x0, y0, x1, y1, r, name=None):
-        a, b, c, d, rr = (self.v(e) for e in (x0, y0, x1, y1, r))
+    def rounded_rect(self, x0, y0, x1=None, y1=None, r=None, name=None, *, w=None, h=None):
+        """Rounded rectangle placed by its bounding-box corner (x0, y0), sized by w and h.
+
+        As rect: corner position (name_x0 / name_y0), outer size between opposite edges
+        (name_w / name_h), equal corner radius (name_r).
+        """
+        if r is None:
+            raise ValueError("rounded_rect needs r")
+        w, h = self._size(x0, y0, x1, y1, w, h)
+        a, b, rr = self.v(x0), self.v(y0), self.v(r)
+        c, d = a + self.v(w), b + self.v(h)
         L = [
             Part.LineSegment(V(a + rr, b, 0), V(c - rr, b, 0)),  # bottom
             Part.LineSegment(V(c, b + rr, 0), V(c, d - rr, 0)),  # right
@@ -133,8 +161,8 @@ class SketchBuilder:
         n = (lambda s: f"{name}_{s}") if name else (lambda s: None)
         self._con(Sketcher.Constraint("DistanceX", ROOT, 1, gl[3], 1, a), x0, n("x0"))
         self._con(Sketcher.Constraint("DistanceY", ROOT, 1, gl[0], 1, b), y0, n("y0"))
-        self._con(Sketcher.Constraint("DistanceX", ROOT, 1, gl[1], 1, c), x1, n("x1"))
-        self._con(Sketcher.Constraint("DistanceY", ROOT, 1, gl[2], 1, d), y1, n("y1"))
+        self._con(Sketcher.Constraint("DistanceX", gl[3], 1, gl[1], 1, c - a), w, n("w"))
+        self._con(Sketcher.Constraint("DistanceY", gl[0], 1, gl[2], 1, d - b), h, n("h"))
         return gl + ga
 
     def slot_v(self, cx, y_top, y_bottom, w, name=None):

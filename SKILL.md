@@ -62,6 +62,14 @@ use them where they help:
   properties.
 - Sketches whose dimensions are expressions, attached to origin planes; one Body per printed part
   or material.
+- Sketches constrained the way a designer dimensions them, not by placing every vertex: shape
+  from Horizontal / Vertical and segment lengths (`Distance` on a line) that each read as one
+  parameter. Place the shape by one anchor point, the point that carries the design intent (the
+  corner that touches a part, a centre); add a position only where it is the intent (an anchor
+  inside a wall); mirror a symmetric copy with `Symmetric` constraints about a construction
+  axis instead of dimensioning it again. Name the constraints (`stop_length`,
+  `guide_corner_x`). A position for every vertex solves just as well but hides the intent and
+  repeats each parameter in several expressions (`references/pitfalls.md`).
 - A coordinate frame that makes parameters readable.
 - Reference geometry (a PCB, purchased parts) in its own document, linked with `App::Link`.
 - A project split over several documents: one document owns the shared parameters and the
