@@ -99,8 +99,25 @@ for t in ("PartDesign::Pad", "PartDesign::Pocket", "PartDesign::LinearPattern"):
   is then identical, and sketches attached to faces of later features keep their face names.
   Check: vertices before and after, symmetric difference of the body volume, and the same
   vertices as the old sketch after changing each parameter it uses.
+- **Sketch edges are numbered by wire, not by geometry index**: `Edge20` is not the twentieth
+  geometry. Pick edges by position (`fclib.edge_by_geometry`). Once stored, the reference follows
+  its edge when other geometry is added to the sketch.
+- **Plain `Distance` has no side**: a point 1 mm from an external line ends up on the other side when
+  the line moves by more than that. Use `DistanceX` / `DistanceY` between points
+  (`layout-sketches.md`).
+- Reference dimensions (`setDriving(i, False)`) can be read by expressions and stay up to date.
+- A constraint can follow another one of the same sketch: expression `.Constraints.Name`.
 - Attachment offset by expression: `sk.setExpression(".AttachmentOffset.Base.z", expr)`.
 - `obj.evalExpression("Params.X + 2 mm")` returns a Quantity: handy for initial geometry.
+
+## SubShapeBinder
+
+- It can be moved along Z with an expression on `Placement.Base.z` and used as a Pad or Pocket
+  profile: a layout contour at any height without a tracing sketch.
+- With `MakeFace`, contours inside another one are filled, not cut: bind outline and holes
+  separately. For a binder used only as external geometry set `MakeFace = False`.
+- A feature whose profile is replaced by a binder gets new edge names: pick again the edges of the
+  chamfers and fillets built on it.
 
 ## Sketch text (26.3+)
 

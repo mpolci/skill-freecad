@@ -1,8 +1,8 @@
-"""Helpers for building parametric PartDesign features driven by the Params VarSet.
+"""Helpers for building parametric PartDesign features.
 
-Every sketch dimension is a constraint bound to an expression, so the model follows the
-VarSet when a parameter changes. All helpers only add objects; none of them deletes or
-recreates existing ones.
+SketchBuilder binds every dimension to an expression: use it where a sketch follows shared
+values. Dimensions the user is meant to change belong in layout sketches as plain numbers
+(references/layout-sketches.md). All helpers only add objects, except remove_feature.
 
 Sketch planes (FreeCAD 1.x / 26.x origin): XY normal +Z; XZ maps sketch x->X, y->Z with
 normal -Y; YZ maps sketch x->Y, y->Z with normal +X. Document the model's own coordinate
@@ -218,6 +218,82 @@ class SketchBuilder:
         return ratio
 
 
+# --------------------------------------------------------------------------- layout sketches
+
+DIMENSIONS = ("Distance", "DistanceX", "DistanceY", "Radius", "Diameter", "Angle")
+
+
+def edge_by_geometry(obj, spec, tol=1e-4):
+    """Name of the edge of obj at a given position, e.g. 'Edge12'.
+
+    spec: (x1, y1, x2, y2) for a line, (cx, cy, r) for a circle or an arc, in the XY plane.
+    Sketch edges are numbered by wire, not by geometry index, so positions are the safe way.
+    """
+    hits = []
+    for n, e in enumerate(obj.Shape.Edges, 1):
+        centre = getattr(e.Curve, "Center", None)
+        if len(spec) == 3 and centre is not None:
+            d = abs(centre.x - spec[0]) + abs(centre.y - spec[1]) + abs(e.Curve.Radius - spec[2])
+        elif len(spec) == 4 and centre is None:
+            p, q = e.Vertexes[0].Point, e.Vertexes[-1].Point
+            d = min(abs(a.x - spec[0]) + abs(a.y - spec[1]) + abs(b.x - spec[2]) + abs(b.y - spec[3])
+                    for a, b in ((p, q), (q, p)))
+        else:
+            continue
+        if d < tol:
+            hits.append(f"Edge{n}")
+    if len(hits) != 1:
+        raise RuntimeError(f"{obj.Name}: {len(hits)} edges at {spec}")
+    return hits[0]
+
+
+def add_external(sketch, source, specs):
+    """Add edges of source (a sketch or binder of the same body) as external geometry.
+
+    specs: {key: spec of edge_by_geometry}. Returns {key: geometry id for constraints}.
+    """
+    ids = {}
+    for key, spec in specs.items():
+        ids[key] = -(len(sketch.ExternalGeo) + 1)
+        sketch.addExternal(source.Name, edge_by_geometry(source, spec))
+    return ids
+
+
+def place_dimensions(sketch, places):
+    """Lay out the dimension labels and hide the other constraints in the virtual space.
+
+    places: {constraint name: (a, b)}. DistanceX: a = y of the dimension line, b = shift of the
+    text along it; DistanceY: a = x of the line, b = shift; Radius and Diameter: a = angle in
+    degrees, b = distance of the text from the centre.
+    """
+    import math
+    for i, c in enumerate(sketch.Constraints):
+        if c.Name not in places:
+            if c.Name and c.Type in DIMENSIONS:
+                raise ValueError(f"{sketch.Name}: no place for the dimension {c.Name}")
+            sketch.setVirtualSpace(i, True)
+            continue
+        a, b = places[c.Name]
+        if c.Type in ("Radius", "Diameter"):
+            sketch.setLabelPosition(i, math.radians(a))
+            sketch.setLabelDistance(i, b)
+            continue
+        if c.SecondPos:
+            end = sketch.getPoint(c.Second, c.SecondPos)
+            a = {"DistanceX": a - end.y, "DistanceY": end.x - a}.get(c.Type, a)
+        sketch.setLabelDistance(i, a)
+        sketch.setLabelPosition(i, b)
+
+
+def require_constrained(*sketches):
+    """Raise unless every sketch solves, is fully constrained and has no redundant constraint."""
+    for s in sketches:
+        status = s.solve()
+        if status or not s.FullyConstrained or s.RedundantConstraints or s.ConflictingConstraints:
+            raise RuntimeError(f"{s.Name}: solve {status}, fully constrained {s.FullyConstrained}, "
+                               f"redundant {s.RedundantConstraints}, conflicting {s.ConflictingConstraints}")
+
+
 # --------------------------------------------------------------------------- features
 
 def pad(body, name, sketch, length_expr, reversed_=False, midplane=False, label=None):
@@ -349,6 +425,15 @@ def global_shape(obj):
     s = obj.Shape.copy()
     s.Placement = obj.getGlobalPlacement()
     return s
+
+
+def same_shape(old, new, tol=1e-6):
+    """Compare two shapes: (True or False, text with the volumes added and removed)."""
+    added, removed = new.cut(old).Volume, old.cut(new).Volume
+    counts = [(len(x.Solids), len(x.Faces)) for x in (old, new)]
+    same = new.isValid() and added < tol and removed < tol and counts[0] == counts[1]
+    return same, (f"added {added:.3g} removed {removed:.3g} mm3, "
+                  f"solids and faces {counts[0]} -> {counts[1]}")
 
 
 SECTION_COLOURS = ("#d04010", "#5040c0", "#208040", "#707070", "#b08000", "#a02080", "#2080b0")

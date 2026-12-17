@@ -44,6 +44,13 @@ For each printed body, the five closest reference parts with `distToShape`; comp
 intended gaps (button caps, LEDs, connector sleeves). Contacts at 0 must be intentional
 (clamping columns, standoffs).
 
+## Changing dimensions
+
+After restructuring a model, or before handing it over as editable, change each visible dimension
+and put it back (`layout-sketches.md`, last section). Include large steps: a sketch that flips does
+so only when a reference moves further than the gap it is dimensioned with. Compare with the
+original using `fclib.same_shape`.
+
 ## Visual check
 
 Render a few views from the GUI (isometric, front, rear, a part alone) with `saveImage` and look
