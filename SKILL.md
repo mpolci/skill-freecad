@@ -53,6 +53,13 @@ export or build script, a customised helper), ask the user whether they want it 
 
 ## Modelling advice
 
+When choosing how to model something, scan the relevant section of
+[`references/capabilities.md`](references/capabilities.md) for native tools that could simplify
+editing in the GUI. Skip this for routine edits. For unfamiliar features, explore locally with
+`doc.supportedTypes()`, `PropertiesList` and `getDocumentationOfProperty(name)`. Vary a relevant
+dimension on a copy and measure whether the result still meets the design intent. Look online
+only for specific unresolved questions or when asked.
+
 For a new model prefer the Part Design workbench (Body, sketches, pad / pocket / pattern
 features): the feature history stays readable and editable by the user in the GUI. When
 possible keep existing models in the workbench they were built with, but mix workbenches when it
@@ -89,6 +96,23 @@ use them where they help:
 Read `references/pitfalls.md` before writing a non-trivial edit: plane normals, taper sign,
 pattern tips and spacings, through-all pockets, edge numbering, sketch text and recompute order all
 caused real failures.
+
+## Learning from projects
+
+Preserve manual edits even when they look like shortcuts. Judge manual and scripted approaches
+alike by how clearly they express intent, how easily the user can edit them and how well they
+survive expected changes.
+
+Only suggest a skill change when a real project demonstrates a benefit likely to carry over to
+others. In the final report, briefly give the improvement, what you verified, relevant limits
+and where it belongs. Consider simplifying or retiring outdated advice. Wait for the user's
+approval before changing the skill. Leave speculative ideas out of the report and the skill.
+
+When asked to update the skill for a new FreeCAD version, review the
+[release notes](https://www.freecad.org/releases/) since the version in the index. Check
+relevant changes locally and flag obsolete workarounds. Update the version in the index and
+keep each entry to one problem and its verified native tools. Reserve recommendations for
+techniques proven in real projects.
 
 ## Documenting a model
 
