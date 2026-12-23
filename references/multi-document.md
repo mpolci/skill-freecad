@@ -34,12 +34,24 @@ A). The objects still recompute and both files save, which hides the problem, bu
   letter, digit or underscore turned into `_`). The `Name` form needs the reading document to
   be saved first ("Owner document not saved"), and a document created in the session keeps its
   temporary name until it is reopened: build with the `<<Label>>` form.
+- An expression can read a sketch dimension or a feature property as well as a parameter:
+  `<<Label>>#CaseLayout.Constraints.Width`, `<<Label>>#Pilots.Length`.
 - Keep every cross-document expression in one place: a group of the dependent's own VarSet,
   each property bound to the master's. The features use the local `Params.X` only. There is
   then one object to touch after a change, the dependence is visible in one list, and going
   back to duplicated values means removing those expressions.
 - FreeCAD finds the other document through its file name **relative to the reading document's
   folder**, not through its name. Keep the documents of a project in one folder.
+
+### Using the sketches of another document
+
+A `SubShapeBinder` with a sketch of the master as `Support` (`Relative = False`,
+`MakeFace = False`) gives its lines as external geometry: a battery tray is then dimensioned from
+the battery drawn in the case, with no numbers to copy. Expressions remain useful for depths.
+
+The binder notices that the master changed when it loads it, but **not if the master is already
+open**. An expression that reads the local VarSet, for example the height of the board on
+`Placement.Base.z`, makes it follow whenever `Params` is touched (`fclib.refresh_external`).
 
 ## What opening and saving do
 

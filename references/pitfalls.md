@@ -62,6 +62,9 @@ for t in ("PartDesign::Pad", "PartDesign::Pocket", "PartDesign::LinearPattern"):
 - **`ThroughAll` pockets cut every feature in their path**, including internal bosses and
   standoffs that later come into range when a parameter changes. Prefer one pocket per wall,
   `Length = wall + margin`, symmetric about the wall mid-plane, and check feature integrity.
+- **Fillets and chamfers lose their edges** ("Invalid edge link") when a change alters the topology
+  around them, typically when a cut ends exactly on a vertex and then no longer does. More robust:
+  make the fillet before the cuts that disturb it, or select faces instead of edges.
 - `body.removeObject(f)` relinks the next feature's `BaseFeature`; then `doc.removeObject`.
   Removing and recreating keeps the name free for reuse within the same edit.
 - **Parametric copies of a body with variations**: a new Body with `BaseFeature = other_body`
@@ -105,6 +108,11 @@ for t in ("PartDesign::Pad", "PartDesign::Pocket", "PartDesign::LinearPattern"):
 - **Plain `Distance` has no side**: a point 1 mm from an external line ends up on the other side when
   the line moves by more than that. Use `DistanceX` / `DistanceY` between points
   (`layout-sketches.md`).
+- **An expression that gives NaN is silent** (the square root of a negative number, after some other
+  value changed): the sketch keeps its old geometry and looks up to date. `c.Value != c.Value` on
+  the constraints finds it; worth a look when something does not follow a change.
+- `addConstraint` may move the geometry at once: read the distances you need before adding
+  constraints that displace it.
 - Reference dimensions (`setDriving(i, False)`) can be read by expressions and stay up to date.
 - A constraint can follow another one of the same sketch: expression `.Constraints.Name`.
 - Attachment offset by expression: `sk.setExpression(".AttachmentOffset.Base.z", expr)`.

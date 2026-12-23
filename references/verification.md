@@ -46,10 +46,14 @@ intended gaps (button caps, LEDs, connector sleeves). Contacts at 0 must be inte
 
 ## Changing dimensions
 
-After restructuring a model, or before handing it over as editable, change each visible dimension
-and put it back (`layout-sketches.md`, last section). Include large steps: a sketch that flips does
-so only when a reference moves further than the gap it is dimensioned with. Compare with the
-original using `fclib.same_shape`.
+When a model is meant to be changed by hand, or an edit touched constraints that others depend on,
+`trydims.py` changes dimensions and puts them back. After a partial edit the dimensions involved
+are enough. Large steps show what small ones miss: a sketch flips only when a reference moves
+further than the gap it is dimensioned with. A failure may be a real limit of the shape: note it in
+the description of the sketch if the user could run into it.
+
+It does not see a wrong shape that is still valid. When something moved, measure that it went where
+it should; with an earlier version at hand, the same change in both and `fclib.same_shape` tell.
 
 ## Visual check
 

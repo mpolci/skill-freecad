@@ -36,13 +36,16 @@ API before relying on property names; enumerations change between versions
 (`references/pitfalls.md` has a probe snippet). Headless stdout is often lost: write results to a
 file and read it.
 
-The scripts in this skill's `scripts/` folder are meant to be used from here:
+The scripts in this skill's `scripts/` folder are meant to be used from here. They are tools to
+pick from when they help, not steps to follow: a small edit may need only `fcedit.py`.
 
 | Script | Role |
 |---|---|
 | `fcedit.py` | `python3 <skill>/scripts/fcedit.py [--dry-run] model.FCStd edit.py` runs `edit.py` in `freecadcmd` with `App`, `doc`, `Params` (the VarSet, if any) and `fclib` defined, refuses to save on new recompute errors, restores the GUI styles, gives new PartDesign features the style of their base feature, keeps a backup in `backup/` next to the document |
 | `fcrun.py` | Runs inside `freecadcmd` for `fcedit.py` |
-| `fclib.py` | Helpers: VarSet properties, sketches on origin planes with an expression offset, constrained circles / rectangles / rounded rectangles / slots with expression dimensions, centred sketch text, pad, pocket (taper, symmetric, through all), linear pattern in one or two directions, safe feature removal, rebinding a named constraint, refreshing a document that reads parameters from another one; external geometry picked by position, dimension labels placed as on a drawing; for checks: comparison of two shapes, shapes in global coordinates, section drawings as SVG, layer-grid check for FDM parts |
+| `fclib.py` | Helpers: VarSet properties, sketches on origin planes with an expression offset, constrained circles / rectangles / rounded rectangles / slots with expression dimensions, centred sketch text, pad, pocket (taper, symmetric, through all), linear pattern in one or two directions, safe feature removal, rebinding a named constraint, refreshing a document that reads parameters from another one; external geometry picked by position, dimension labels placed automatically or by hand (`place_dimensions`, with `fclabels.py`); for checks: comparison of two shapes, shapes in global coordinates, section drawings as SVG, layer-grid check for FDM parts |
+| `trydims.py` | `python3 <skill>/scripts/trydims.py model.FCStd [Sketch.Dimension ...]` changes dimensions up and down on temporary copies and reports errors, flipped sketches and bodies that break. Name the ones an edit touched to keep it short; without names it tries them all, minutes for a large model |
+| `sketchshots.py` | `python3 <skill>/scripts/sketchshots.py model.FCStd Sketch ... --out DIR [--zoom]` saves pictures of sketches open for editing, with their dimensions; a FreeCAD window opens for a few seconds |
 
 Copy them into the project only when they need project-specific changes. Write one-off scripts
 in the scratchpad. When a script is meant to stay with the project (a custom `verify.py`, an

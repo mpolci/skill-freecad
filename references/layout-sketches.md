@@ -33,19 +33,28 @@ sketch feature with more than five visible dimensions of its own.
 - Offsets from external geometry: use signed `DistanceX` / `DistanceY` between points. Plain
   `Distance` and `Equal` on a short segment have no side: when the reference moved past the
   point, the sketch flipped without an error.
+- Dimension from a point that stays still, and prefer long distances: a short `Distance` between
+  two points that both move can change side. For a part centred in a pocket, make both symmetric
+  about the same centre and dimension their full widths.
+- Tangent chains can also flip when what they follow moves far. Where that matters, place the
+  centres of the fillets with signed distances.
 - The same gap on several sides: one visible dimension, the others bound to it with the
   expression `.Constraints.Name`.
 
 ## Legibility
 
-Open the sketch in the GUI and look at a screenshot: overlapping labels make a correct sketch
-useless.
+Overlapping labels make a correct sketch useless. `sketchshots.py` shows a sketch as the user
+sees it.
 
 - Place each label (`setLabelDistance`, `setLabelPosition`), short names, small dimensions with
   the text shifted off the line.
 - Move unnamed constraints to the virtual space (`setVirtualSpace(i, True)`), so that only the
   dimensions show. Tell the user: the sketcher button that switches the virtual space shows them.
-- `fclib.place_dimensions` does both.
+- `fclib.place_dimensions(sketch)` does both, choosing the positions by itself and returning the
+  labels that still overlap; pass `places` to set them by hand.
+- The view of an open sketch includes its origin: a section drawn far from it looks tiny. Bring the
+  origin near with an expression on `AttachmentOffset.Base.x` / `.y`; the same trick puts a sketch
+  axis on a face such as the PCB back, so that dimensions start from there.
 
 ## Converting an existing model without changing the geometry
 

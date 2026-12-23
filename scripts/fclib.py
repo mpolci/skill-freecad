@@ -259,20 +259,32 @@ def add_external(sketch, source, specs):
     return ids
 
 
-def place_dimensions(sketch, places):
+def place_dimensions(sketch, places=None, hide=(), inside=False):
     """Lay out the dimension labels and hide the other constraints in the virtual space.
 
-    places: {constraint name: (a, b)}. DistanceX: a = y of the dimension line, b = shift of the
-    text along it; DistanceY: a = x of the line, b = shift; Radius and Diameter: a = angle in
-    degrees, b = distance of the text from the centre.
+    Without places every named dimension gets a position chosen to avoid overlaps
+    (fclabels.auto_places; inside=True keeps the labels next to what they measure, for a
+    section made of many thin blocks). Returns the pairs of labels that still overlap.
+
+    places: {constraint name: (a, b)} to set them by hand; hide: named dimensions to leave in
+    the virtual space. DistanceX: a = y of the dimension line, b = shift of the text along it;
+    DistanceY: a = x of the line, b = shift; Distance: a = offset from the points, b = shift;
+    Radius and Diameter: a = angle in degrees, b = distance of the text from the arc.
     """
     import math
+    overlaps = []
+    if places is None:
+        import fclabels
+        names = [c.Name for c in sketch.Constraints
+                 if c.Name and c.Type in DIMENSIONS and c.Name not in hide]
+        places, overlaps = fclabels.auto_places(sketch, names, inside)
     for i, c in enumerate(sketch.Constraints):
         if c.Name not in places:
-            if c.Name and c.Type in DIMENSIONS:
+            if c.Name and c.Type in DIMENSIONS and c.Name not in hide:
                 raise ValueError(f"{sketch.Name}: no place for the dimension {c.Name}")
             sketch.setVirtualSpace(i, True)
             continue
+        sketch.setVirtualSpace(i, False)
         a, b = places[c.Name]
         if c.Type in ("Radius", "Diameter"):
             sketch.setLabelPosition(i, math.radians(a))
@@ -281,8 +293,11 @@ def place_dimensions(sketch, places):
         if c.SecondPos:
             end = sketch.getPoint(c.Second, c.SecondPos)
             a = {"DistanceX": a - end.y, "DistanceY": end.x - a}.get(c.Type, a)
+        if c.Type in ("DistanceX", "DistanceY") and c.Value < 0:
+            a, b = -a, -b                      # FreeCAD draws negative dimensions the other way round
         sketch.setLabelDistance(i, a)
         sketch.setLabelPosition(i, b)
+    return overlaps
 
 
 def require_constrained(*sketches):
